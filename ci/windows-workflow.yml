@@ -1,0 +1,57 @@
+name: windows build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'assets/**'
+      - 'windows/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Enable the Windows desktop target
+        run: flutter config --enable-windows-desktop
+
+      - name: Dependencies
+        run: flutter pub get
+
+      - name: Build the release app
+        run: flutter build windows --release
+
+      # The runner's Release folder holds the exe plus every DLL and the data
+      # folder the app needs; zipping the whole folder is what makes it run.
+      - name: Package the whole Release folder
+        shell: pwsh
+        run: |
+          $src = "build\windows\x64\runner\Release"
+          if (-not (Test-Path $src)) { throw "Release folder not found" }
+          Get-ChildItem -Recurse $src | Select-Object FullName | Out-String | Write-Host
+          Compress-Archive -Path "$src\*" -DestinationPath yovia-chat-windows.zip -Force
+
+      - name: Publish the zip on a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-latest
+          name: يوفيا شات للويندوز
+          body: |
+            نسخة ويندوز جاهزة. نزّل `yovia-chat-windows.zip`، فك الضغط، وشغّل `yovia_chat.exe`.
+
+            محتاج Windows 10 أو أحدث. مفيش تسطيب.
+          files: yovia-chat-windows.zip
+          fail_on_unmatched_files: true
